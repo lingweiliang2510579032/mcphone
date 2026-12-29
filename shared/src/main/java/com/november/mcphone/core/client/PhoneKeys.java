@@ -147,15 +147,26 @@ public final class PhoneKeys {
 
     /**
      * 唤出 / 收起副手 HUD 上那部手机。
-     *
-     * 为什么"放进副手就自动亮"之外还要这一个：手机也可以挂在 Curios 的饰品槽里，那时候
-     * 副手是空的（挂饰品栏的意思本来就是"腾出两只手"），自动那条规矩够不着它。这个键让手机
-     * 收在饰品栏、背包、甚至主手上时同样能把 HUD 叫出来。
-     *
-     * 它<b>顶掉</b>自动那条规矩，而不是与之并列——手机在副手上时按它也要能收起来，
-     * 否则会出现"按了没反应"。
      */
     public static final Key HUD_TOGGLE = new Key("key.mcphone.hud_toggle", GLFW.GLFW_KEY_G);
+
+    /** Instant quick photo shortcut outside camera mode (or take snapshot). */
+    public static final Key QUICK_PHOTO = new Key("key.mcphone.quick_photo", GLFW.GLFW_KEY_F8);
+
+    /** Toggle video recording on/off. */
+    public static final Key VIDEO_RECORD_TOGGLE = new Key("key.mcphone.video_record_toggle", GLFW.GLFW_KEY_F9);
+
+    /** Pause or resume active video recording. */
+    public static final Key VIDEO_RECORD_PAUSE = new Key("key.mcphone.video_record_pause", GLFW.GLFW_KEY_F10);
+
+    /** Export instant replay buffer clip to disk. */
+    public static final Key VIDEO_SAVE_REPLAY = new Key("key.mcphone.video_save_replay", GLFW.GLFW_KEY_UNKNOWN);
+
+    /** Toggle camera/camcorder infrared night vision enhancement. */
+    public static final Key CAMERA_NIGHT_VISION = new Key("key.mcphone.camera_night_vision", GLFW.GLFW_KEY_N);
+
+    /** Cycle camera/camcorder visual effect preset. */
+    public static final Key CAMERA_PRESET_CYCLE = new Key("key.mcphone.camera_preset_cycle", GLFW.GLFW_KEY_B);
 
     /**
      * 全部的键，加载器层照这个列表建与注册。
@@ -170,7 +181,13 @@ public final class PhoneKeys {
             READER_PREV,
             READER_NEXT,
             HUD_INTERACT,
-            HUD_TOGGLE);
+            HUD_TOGGLE,
+            QUICK_PHOTO,
+            VIDEO_RECORD_TOGGLE,
+            VIDEO_RECORD_PAUSE,
+            VIDEO_SAVE_REPLAY,
+            CAMERA_NIGHT_VISION,
+            CAMERA_PRESET_CYCLE);
 
     private PhoneKeys() {}
 }

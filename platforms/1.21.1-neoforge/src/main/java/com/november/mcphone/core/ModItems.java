@@ -1,6 +1,8 @@
 package com.november.mcphone.core;
 
 import com.november.mcphone.MCphone;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -25,9 +27,28 @@ public final class ModItems {
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MCphone.MODID);
 
+    private static PhoneItem createDevice(Item.Properties props, DeviceKind kind) {
+        return new PhoneItem(props, kind) {
+            @Override
+            public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+                if (!slotChanged && PhoneItem.isDevice(oldStack) && PhoneItem.isDevice(newStack)
+                        && PhoneItem.kindOf(oldStack) == PhoneItem.kindOf(newStack)) {
+                    ItemStack prev = oldStack.copy();
+                    ItemStack curr = newStack.copy();
+                    PhoneItemData.clearScreenOn(prev);
+                    PhoneItemData.clearScreenOn(curr);
+                    if (ItemStack.matches(prev, curr)) {
+                        return false;
+                    }
+                }
+                return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);
+            }
+        };
+    }
+
     /** 手机本体。一次只拿得动一部——它是一件设备，不是一摞消耗品 */
     public static final DeferredItem<PhoneItem> PHONE = ITEMS.registerItem("phone",
-            props -> new PhoneItem(props.stacksTo(1).rarity(Rarity.RARE), DeviceKind.PHONE));
+            props -> createDevice(props.stacksTo(1).rarity(Rarity.RARE), DeviceKind.PHONE));
 
     /**
      * 平板 —— 手机外面包一圈铁锭合成，玩法上就是屏幕更大的那一台。
@@ -37,5 +58,5 @@ public final class ModItems {
      * 屏幕尺寸，后者由 {@link DeviceKind} 一路带到界面，见 {@code DeviceMetrics}。
      */
     public static final DeferredItem<PhoneItem> TABLET = ITEMS.registerItem("tablet",
-            props -> new PhoneItem(props.stacksTo(1).rarity(Rarity.RARE), DeviceKind.TABLET));
+            props -> createDevice(props.stacksTo(1).rarity(Rarity.RARE), DeviceKind.TABLET));
 }

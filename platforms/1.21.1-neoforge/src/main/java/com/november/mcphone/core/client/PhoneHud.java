@@ -14,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.settings.KeyModifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -239,6 +240,12 @@ public final class PhoneHud {
         // 界面开着就开着，不会因为物品没了自己合上
         if (phone != null && mc.screen == phone && !phone.isHudMode()) return phone.location();
 
+        if (PhoneClientSettings.hideHudWhileHoldingPhone()
+                && manual != Override.SHOW
+                && PhoneHandMotion.isHoldingPhone(player)) {
+            return null;
+        }
+
         boolean auto = PhoneHudPlacement.enabled() && PhoneItem.isDevice(player.getOffhandItem());
 
         // 自动那条翻了面就把手动那份作废，理由见 Override 的注释
@@ -433,6 +440,10 @@ public final class PhoneHud {
      * getKey() 是 UNKNOWN，值为 -1，拿它去问 glfwGetKey 是未定义行为，得先挡掉。
      */
     private static boolean keyDown(Minecraft mc, net.minecraft.client.KeyMapping mapping) {
+        KeyModifier mod = mapping.getKeyModifier();
+        if (mod != null && mod != KeyModifier.NONE && !mod.isActive(null)) {
+            return false;
+        }
         InputConstants.Key key = mapping.getKey();
         int value = key.getValue();
         if (value < 0) return false;

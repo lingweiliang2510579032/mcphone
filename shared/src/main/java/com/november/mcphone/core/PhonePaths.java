@@ -21,6 +21,7 @@ public enum PhonePaths {
     AUTHOR_KEYS("config/mcphone/keys"),
     AUTHOR_BACKUP("mcphone/backups/author-keys"),
     SCREENSHOTS("screenshots"),
+    VIDEOS("mcphone/videos"),
 
     // Relative to the current world, never to the client game directory.
     WORLD_INCOMING("mcphone/store/incoming"),

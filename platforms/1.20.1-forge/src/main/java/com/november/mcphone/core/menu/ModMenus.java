@@ -3,6 +3,7 @@ package com.november.mcphone.core.menu;
 import com.november.mcphone.MCphone;
 import com.november.mcphone.feature.music.menu.DiscBayMenu;
 import com.november.mcphone.feature.terminal.menu.TerminalSlotMenu;
+import com.november.mcphone.feature.warehouse.menu.CloudWarehouseMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
@@ -49,5 +50,10 @@ public final class ModMenus {
     public static final Supplier<MenuType<DiscBayMenu>> DISC_BAY =
             MENUS.register("disc_bay", () -> new MenuType<>(
                     DiscBayMenu::new,
+                    FeatureFlags.DEFAULT_FLAGS));
+
+    public static final Supplier<MenuType<CloudWarehouseMenu>> CLOUD_WAREHOUSE =
+            MENUS.register("cloud_warehouse", () -> new MenuType<>(
+                    (id, inv) -> new CloudWarehouseMenu(ModMenus.CLOUD_WAREHOUSE.get(), id, inv),
                     FeatureFlags.DEFAULT_FLAGS));
 }

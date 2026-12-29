@@ -1,11 +1,18 @@
 package com.november.mcphone.feature.camera.client;
 
+import com.november.mcphone.core.client.PhoneClientSettings;
 import com.november.mcphone.core.client.PhoneKeys;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectRenderer;
+import com.november.mcphone.feature.camera.client.fx.CameraZoom;
+import com.november.mcphone.feature.recorder.client.RecorderOverlay;
+import com.november.mcphone.feature.recorder.client.VideoRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 
 /**
@@ -45,6 +52,8 @@ public final class CameraHandler {
 
         // 上一帧已是不含取景框的干净画面，可以抓取了
         if (CameraMode.shouldGrabNow()) {
+            boolean oneShot = QuickPhotoHandler.isOneShotActive();
+            QuickPhotoHandler.clearOneShot();
             CameraMode.finishCapture();
             // 坐标写进文件名：相册那一行读的就是它（见 CameraStamp.coordsIn）。
             // 这一支还画不了烧进像素的那一半，理由见本类注释里 hideGui 那一段
@@ -54,6 +63,10 @@ public final class CameraHandler {
                     msg -> {
                         if (mc.player != null) mc.player.displayClientMessage(msg, true);
                     });
+            if (oneShot) {
+                CameraMode.exit();
+                return;
+            }
         }
 
         // 退出优先于拍照：同一 tick 内两键同时按下时以退出为准
@@ -118,15 +131,54 @@ public final class CameraHandler {
      * 在所有 overlay 之后。
      */
     public static void onRenderGuiOverlayPre(RenderGuiOverlayEvent.Pre event) {
-        if (CameraMode.isActive()) event.setCanceled(true);
+        if (CameraMode.shouldHideVanillaHud()) event.setCanceled(true);
+    }
+
+    public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
+        if (!CameraMode.isActive()) return;
+        double delta = event.getScrollDelta();
+        if (delta != 0.0) {
+            CameraZoom.onScroll(delta);
+            event.setCanceled(true);
+        }
+    }
+
+    public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (!CameraMode.isActive()) return;
+        CameraZoom.tick();
+        if (CameraZoom.currentZoom() > 1.001f) {
+            event.setFOV(CameraZoom.applyToFov(event.getFOV()));
+        }
     }
 
     public static void onRenderGui(RenderGuiEvent.Post event) {
-        if (!CameraMode.isActive()) return;
-
         Minecraft mc = Minecraft.getInstance();
+        boolean camActive = CameraMode.isActive();
+        if (!camActive && !VideoRecorder.isRecordingOrPaused() && !PhoneClientSettings.replayBufferEnabled()) {
+            return;
+        }
+
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
+        float partialTick = event.getPartialTick();
+
+        if (!PhoneClientSettings.burnEffectsIntoVideo()) {
+            VideoRecorder.onRenderFrame(mc);
+        }
+
+        if (camActive) {
+            CameraZoom.tick();
+            CameraEffectRenderer.applyPostEffect(event.getGuiGraphics(), w, h, partialTick);
+        }
+
+        if (PhoneClientSettings.burnEffectsIntoVideo()) {
+            VideoRecorder.onRenderFrame(mc);
+        }
+
+        if (!camActive) {
+            RecorderOverlay.render(event.getGuiGraphics(), mc.font, w);
+            return;
+        }
 
         // 印记是相机里【唯一】允许入镜的一层，所以画在取景框那道 return 之前 ——
         // 要被抓的正是这一帧，见 CameraStamp 的类注释
@@ -153,7 +205,7 @@ public final class CameraHandler {
                 // 模糊后处理要它来插值。1.21.1 那边这个 getter 给的是 DeltaTracker，
                 // 还要再问它要一个 getGameTimeDeltaPartialTick(false)；1.20.1 上
                 // 它本身就是一个 float，取到的是同一个数
-                event.getPartialTick());
+                partialTick);
     }
 
     /** 安全网：打开任意界面就退出相机模式，否则玩家会卡在没有 HUD 的状态里 */

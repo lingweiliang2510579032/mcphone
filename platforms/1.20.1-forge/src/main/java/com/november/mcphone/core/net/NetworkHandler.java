@@ -113,6 +113,7 @@ public final class NetworkHandler {
         // 群协议追加在所有旧包之后，保持 Forge 旧包的整数 ID。
         com.november.mcphone.feature.chat.group.net.GroupNetworking.register();
         com.november.mcphone.feature.chat.profile.net.ProfileNetworking.register();
+        com.november.mcphone.feature.warehouse.net.WarehouseNetworking.register();
     }
 
     /**

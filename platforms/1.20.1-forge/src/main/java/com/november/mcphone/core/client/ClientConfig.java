@@ -11,6 +11,7 @@ import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 客户端配置 —— 只关乎这台机器上的人怎么看这部手机。
@@ -79,6 +80,26 @@ public final class ClientConfig {
 
     /** HUD 上那部手机开多大，整数百分比。与 UI_SCALE 分开的理由见 {@link PhoneHudPlacement} */
     public static final ForgeConfigSpec.IntValue HUD_SCALE;
+
+    public static final ForgeConfigSpec.BooleanValue HAND_RAISE_ANIMATION;
+    public static final ForgeConfigSpec.BooleanValue HIDE_HUD_WHILE_HOLDING_PHONE;
+    public static final ForgeConfigSpec.EnumValue<PhoneClientSettings.QuickPhotoMode> CAMERA_QUICK_MODE;
+    public static final ForgeConfigSpec.ConfigValue<String> CAMERA_DEFAULT_PRESET;
+    public static final ForgeConfigSpec.IntValue CAMERA_NIGHT_VISION_INTENSITY;
+    public static final ForgeConfigSpec.IntValue CAMERA_ZOOM_SENSITIVITY;
+    public static final ForgeConfigSpec.EnumValue<PhoneClientSettings.RecorderBackendMode> RECORDER_BACKEND;
+    public static final ForgeConfigSpec.ConfigValue<String> RECORDER_FFMPEG_PATH;
+    public static final ForgeConfigSpec.EnumValue<PhoneClientSettings.ResolutionPreset> RECORDER_RESOLUTION;
+    public static final ForgeConfigSpec.IntValue RECORDER_FPS;
+    public static final ForgeConfigSpec.EnumValue<PhoneClientSettings.QualityPreset> RECORDER_QUALITY;
+    public static final ForgeConfigSpec.ConfigValue<String> RECORDER_ENCODER;
+    public static final ForgeConfigSpec.EnumValue<PhoneClientSettings.AudioSourceMode> RECORDER_AUDIO_SOURCE;
+    public static final ForgeConfigSpec.ConfigValue<String> RECORDER_AUDIO_DEVICE;
+    public static final ForgeConfigSpec.BooleanValue RECORDER_HIDE_HUD;
+    public static final ForgeConfigSpec.BooleanValue RECORDER_BURN_EFFECTS;
+    public static final ForgeConfigSpec.BooleanValue RECORDER_OVERLAY;
+    public static final ForgeConfigSpec.BooleanValue RECORDER_REPLAY_BUFFER;
+    public static final ForgeConfigSpec.IntValue RECORDER_REPLAY_SECONDS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -213,7 +234,107 @@ public final class ClientConfig {
                 .defineInRange("hudScale", PhoneHudPlacement.DEFAULT_PERCENT,
                         PhoneHudPlacement.MIN_PERCENT, PhoneHudPlacement.MAX_PERCENT);
 
+        builder.comment("Optional held-phone interaction, camera presets, and recorder settings.")
+                .push("media");
+
+        HAND_RAISE_ANIMATION = builder
+                .comment("Enable smooth 3D first-person phone raise/lower pose when holding the phone.")
+                .translation("mcphone.config.hand_raise_animation")
+                .define("handRaiseAnimation", false);
+
+        HIDE_HUD_WHILE_HOLDING_PHONE = builder
+                .comment("Hide off-hand corner HUD overlay while directly holding a phone item.")
+                .translation("mcphone.config.hide_hud_while_holding_phone")
+                .define("hideHudWhileHoldingPhone", false);
+
+        CAMERA_QUICK_MODE = builder
+                .comment("Behavior when triggering the Quick Photo key (instant capture or open camera viewfinder).")
+                .translation("mcphone.config.camera_quick_mode")
+                .defineEnum("cameraQuickMode", PhoneClientSettings.QuickPhotoMode.INSTANT);
+
+        CAMERA_DEFAULT_PRESET = builder
+                .comment("Default visual effect preset when entering Camera or Camcorder viewfinder (STANDARD, OUTLAST_DV, VHS_RETRO, CCTV, CINEMA, TACTICAL).")
+                .translation("mcphone.config.camera_default_preset")
+                .define("cameraDefaultPreset", "STANDARD", o -> o instanceof String);
+
+        CAMERA_NIGHT_VISION_INTENSITY = builder
+                .comment("Night vision amplification strength percentage (20-100).")
+                .translation("mcphone.config.camera_night_vision_intensity")
+                .defineInRange("cameraNightVisionIntensity", 85, 20, 100);
+
+        CAMERA_ZOOM_SENSITIVITY = builder
+                .comment("Scroll-wheel optical zoom sensitivity percentage (40-250).")
+                .translation("mcphone.config.camera_zoom_sensitivity")
+                .defineInRange("cameraZoomSensitivity", 100, 40, 250);
+
+        RECORDER_BACKEND = builder
+                .comment("Video recording encoder backend (AUTO prefers FFmpeg MP4 and falls back to built-in AVI).")
+                .translation("mcphone.config.recorder_backend")
+                .defineEnum("recorderBackend", PhoneClientSettings.RecorderBackendMode.AUTO);
+
+        RECORDER_FFMPEG_PATH = builder
+                .comment("Optional explicit path to ffmpeg executable; empty uses PATH auto-detection.")
+                .translation("mcphone.config.recorder_ffmpeg_path")
+                .define("recorderFfmpegPath", "", o -> o instanceof String);
+
+        RECORDER_RESOLUTION = builder
+                .comment("Video recording target resolution preset (P720, P1080, NATIVE).")
+                .translation("mcphone.config.recorder_resolution")
+                .defineEnum("recorderResolution", PhoneClientSettings.ResolutionPreset.P1080);
+
+        RECORDER_FPS = builder
+                .comment("Target recording frame rate (15-60 FPS).")
+                .translation("mcphone.config.recorder_fps")
+                .defineInRange("recorderFps", 30, 15, 60);
+
+        RECORDER_QUALITY = builder
+                .comment("Recording compression quality preset (LOW, MEDIUM, HIGH).")
+                .translation("mcphone.config.recorder_quality")
+                .defineEnum("recorderQuality", PhoneClientSettings.QualityPreset.MEDIUM);
+
+        RECORDER_ENCODER = builder
+                .comment("FFmpeg H.264 encoder name (libx264, h264_nvenc, h264_amf, h264_qsv).")
+                .translation("mcphone.config.recorder_encoder")
+                .define("recorderEncoder", "libx264", o -> o instanceof String);
+
+        RECORDER_AUDIO_SOURCE = builder
+                .comment("Optional audio capture source during recording (OFF by default for privacy).")
+                .translation("mcphone.config.recorder_audio_source")
+                .defineEnum("recorderAudioSource", PhoneClientSettings.AudioSourceMode.OFF);
+
+        RECORDER_AUDIO_DEVICE = builder
+                .comment("Optional mixer name when recorderAudioSource is CUSTOM_DEVICE.")
+                .translation("mcphone.config.recorder_audio_device")
+                .define("recorderAudioDevice", "", o -> o instanceof String);
+
+        RECORDER_HIDE_HUD = builder
+                .comment("Hide vanilla HUD overlays while recording in camcorder viewfinder mode.")
+                .translation("mcphone.config.recorder_hide_hud")
+                .define("recorderHideHud", true);
+
+        RECORDER_BURN_EFFECTS = builder
+                .comment("Bake camera filter effects (such as night vision or VHS) directly into recorded frames.")
+                .translation("mcphone.config.recorder_burn_effects")
+                .define("recorderBurnEffects", true);
+
+        RECORDER_OVERLAY = builder
+                .comment("Show compact corner recording monitor status bar while recording outside viewfinder.")
+                .translation("mcphone.config.recorder_overlay")
+                .define("recorderOverlay", true);
+
+        RECORDER_REPLAY_BUFFER = builder
+                .comment("Enable continuous in-memory replay ring buffer while in-game.")
+                .translation("mcphone.config.recorder_replay_buffer")
+                .define("recorderReplayBuffer", false);
+
+        RECORDER_REPLAY_SECONDS = builder
+                .comment("Replay buffer retention window in seconds (5-60).")
+                .translation("mcphone.config.recorder_replay_seconds")
+                .defineInRange("recorderReplaySeconds", 15, 5, 60);
+
+        builder.pop();
         SPEC = builder.build();
+        PhoneClientSettings.setSaveHandler(ClientConfig::saveExtendedSettings);
     }
 
     //  配置 → FontPalette
@@ -259,6 +380,28 @@ public final class ClientConfig {
         // HUD 同理：它每帧都要问位置与倍数，那是渲染路径上最热的地方
         PhoneHudPlacement.load(HUD_ENABLED.get(), HUD_ANCHOR.get(),
                 HUD_OFFSET_X.get(), HUD_OFFSET_Y.get(), HUD_SCALE.get());
+
+        PhoneClientSettings.loadAll(
+                HAND_RAISE_ANIMATION.get(),
+                HIDE_HUD_WHILE_HOLDING_PHONE.get(),
+                CAMERA_QUICK_MODE.get(),
+                RECORDER_BACKEND.get(),
+                RECORDER_FFMPEG_PATH.get(),
+                RECORDER_RESOLUTION.get(),
+                RECORDER_FPS.get(),
+                RECORDER_QUALITY.get(),
+                RECORDER_ENCODER.get(),
+                RECORDER_AUDIO_SOURCE.get(),
+                RECORDER_AUDIO_DEVICE.get(),
+                RECORDER_HIDE_HUD.get(),
+                RECORDER_BURN_EFFECTS.get(),
+                RECORDER_OVERLAY.get(),
+                RECORDER_REPLAY_BUFFER.get(),
+                RECORDER_REPLAY_SECONDS.get(),
+                CAMERA_DEFAULT_PRESET.get(),
+                CAMERA_NIGHT_VISION_INTENSITY.get(),
+                CAMERA_ZOOM_SENSITIVITY.get()
+        );
     }
 
     //  手机界面 → 配置
@@ -391,6 +534,31 @@ public final class ClientConfig {
     public static void saveMusicVolume(float volume) {
         if (!SPEC.isLoaded()) return;
         MUSIC_VOLUME.set(Math.round(Mth.clamp(volume, 0.0F, 1.0F) * 100));
+        SPEC.save();
+    }
+
+    public static void saveExtendedSettings() {
+        if (!SPEC.isLoaded()) return;
+        HAND_RAISE_ANIMATION.set(PhoneClientSettings.handRaiseAnimation());
+        HIDE_HUD_WHILE_HOLDING_PHONE.set(PhoneClientSettings.hideHudWhileHoldingPhone());
+        CAMERA_QUICK_MODE.set(PhoneClientSettings.quickPhotoMode());
+        CAMERA_DEFAULT_PRESET.set(PhoneClientSettings.defaultPresetId());
+        CAMERA_NIGHT_VISION_INTENSITY.set(PhoneClientSettings.nightVisionIntensity());
+        CAMERA_ZOOM_SENSITIVITY.set(PhoneClientSettings.zoomSensitivity());
+        RECORDER_BACKEND.set(PhoneClientSettings.recorderBackend());
+        RECORDER_FFMPEG_PATH.set(PhoneClientSettings.ffmpegPath());
+        RECORDER_RESOLUTION.set(PhoneClientSettings.videoResolution());
+        RECORDER_FPS.set(PhoneClientSettings.videoFps());
+        RECORDER_QUALITY.set(PhoneClientSettings.videoQuality());
+        RECORDER_ENCODER.set(PhoneClientSettings.videoEncoder());
+        RECORDER_AUDIO_SOURCE.set(PhoneClientSettings.audioSource());
+        RECORDER_AUDIO_DEVICE.set(PhoneClientSettings.audioDeviceName());
+        RECORDER_HIDE_HUD.set(PhoneClientSettings.recordHideHud());
+        RECORDER_BURN_EFFECTS.set(PhoneClientSettings.burnEffectsIntoVideo());
+        RECORDER_OVERLAY.set(PhoneClientSettings.recorderOverlay());
+        RECORDER_REPLAY_BUFFER.set(PhoneClientSettings.replayBufferEnabled());
+        RECORDER_REPLAY_SECONDS.set(PhoneClientSettings.replayBufferSeconds());
+        preserveHud();
         SPEC.save();
     }
 }

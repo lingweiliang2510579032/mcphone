@@ -2,7 +2,9 @@ package com.november.mcphone.feature.camera.client;
 
 import com.november.mcphone.core.client.AppOptions;
 import com.november.mcphone.core.client.PhoneApp;
+import com.november.mcphone.core.client.PhoneClientSettings;
 import com.november.mcphone.feature.camera.client.CameraMode;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectState;
 import net.minecraft.client.Minecraft;
 
 /**
@@ -20,6 +22,20 @@ public final class CameraApp extends PhoneApp {
         // 顺序就是画出来的上下顺序：先「快门闪光」，再「坐标水印」
         AppOptions.register(getId(), CameraFlash.appOption());
         AppOptions.register(getId(), CameraStamp.appOption());
+        AppOptions.register(getId(), new AppOptions.Toggle(
+                "mcphone.camera.option.quick_viewfinder",
+                "mcphone.camera.quick_mode.viewfinder",
+                "mcphone.camera.quick_mode.instant",
+                () -> PhoneClientSettings.quickPhotoMode() == PhoneClientSettings.QuickPhotoMode.VIEWFINDER,
+                v -> PhoneClientSettings.setQuickPhotoMode(v
+                        ? PhoneClientSettings.QuickPhotoMode.VIEWFINDER
+                        : PhoneClientSettings.QuickPhotoMode.INSTANT)));
+        AppOptions.register(getId(), new AppOptions.Toggle(
+                "mcphone.camera.option.night_vision",
+                "mcphone.gui.on",
+                "mcphone.gui.off",
+                CameraEffectState::isNightVisionEnabled,
+                CameraEffectState::setNightVision));
     }
 
     @Override

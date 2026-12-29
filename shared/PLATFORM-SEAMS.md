@@ -267,7 +267,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.client.SystemFiles`
 - `platform.client.VanillaAudio`
 
-#### 平台内部的（20）
+#### 平台内部的（23）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -276,7 +276,9 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `compat.IntegratedDynamicsCompat`　—— 加载器导入
 - `core.ModAttachments`　—— 加载器导入
 - `core.ModCreativeTabs`　—— 加载器导入
+- `core.client.PhoneHandPoseHandler`　—— 加载器导入
 - `core.script.net.ScriptNetworking`　—— 加载器导入
+- `feature.camera.client.CameraFxShader`
 - `feature.camera.client.CameraHandler`　—— 加载器导入
 - `feature.chat.net.ChatNetworking`　—— 加载器导入
 - `feature.notes.net.NotesNetworking`　—— 加载器导入
@@ -284,6 +286,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `feature.terminal.integration.ae2.Ae2wtlibSupport`
 - `feature.terminal.integration.ae2.TerminalSlotLocator`
 - `feature.terminal.net.TerminalNetworking`　—— 加载器导入
+- `feature.warehouse.net.WarehouseNetworking`　—— 加载器导入
 - `platform.PlayerAccess`
 - `platform.Predicates`
 - `platform.client.ClientTicks`　—— 加载器导入
@@ -330,7 +333,7 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `platform.PlayerEffects`　—— 加载器导入
 - `platform.client.KeyModifiers`　—— 加载器导入
 
-#### 平台内部的（11）
+#### 平台内部的（14）
 
 只在这个平台自己的代码里用到。新平台不必提供同名类型。
 
@@ -341,9 +344,12 @@ Minecraft 1.20.1，在其之前，那一侧只能使用能力。`getCapability(.
 - `core.ModCapabilities`　—— 加载器导入、注入的方法
 - `core.ModCreativeTabs`　—— 加载器导入
 - `core.PhoneScreenOnCleanup`　—— 加载器导入
+- `core.client.PhoneHandPoseHandler`　—— 加载器导入
+- `feature.camera.client.CameraFxShader`
 - `feature.camera.client.CameraHandler`　—— 加载器导入
 - `feature.store.net.StoreNetworking`
 - `feature.terminal.TerminalSlotSync`　—— 加载器导入
+- `feature.warehouse.net.WarehouseNetworking`
 - `platform.client.ClientTicks`　—— 加载器导入
 
 <!-- 1.20.1-forge 结束 -->

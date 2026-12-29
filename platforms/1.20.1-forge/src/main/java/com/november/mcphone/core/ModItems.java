@@ -2,6 +2,7 @@ package com.november.mcphone.core;
 
 import com.november.mcphone.MCphone;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
@@ -24,9 +25,28 @@ public final class ModItems {
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, MCphone.MODID);
 
+    private static PhoneItem createDevice(Item.Properties properties, DeviceKind kind) {
+        return new PhoneItem(properties, kind) {
+            @Override
+            public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+                if (!slotChanged && PhoneItem.isDevice(oldStack) && PhoneItem.isDevice(newStack)
+                        && PhoneItem.kindOf(oldStack) == PhoneItem.kindOf(newStack)) {
+                    ItemStack prev = oldStack.copy();
+                    ItemStack curr = newStack.copy();
+                    PhoneItemData.clearScreenOn(prev);
+                    PhoneItemData.clearScreenOn(curr);
+                    if (ItemStack.matches(prev, curr)) {
+                        return false;
+                    }
+                }
+                return super.shouldCauseReequipAnimation(oldStack, newStack, slotChanged);
+            }
+        };
+    }
+
     /** 手机本体。一次只拿得动一部——它是一件设备，不是一摞消耗品 */
     public static final RegistryObject<Item> PHONE =
-            ITEMS.register("phone", () -> new PhoneItem(new Item.Properties().stacksTo(1), DeviceKind.PHONE));
+            ITEMS.register("phone", () -> createDevice(new Item.Properties().stacksTo(1), DeviceKind.PHONE));
 
     /**
      * 平板 —— 手机外面包一圈铁锭合成，玩法上就是屏幕更大的那一台。
@@ -36,5 +56,5 @@ public final class ModItems {
      * 屏幕尺寸，后者由 {@link DeviceKind} 一路带到界面，见 {@code DeviceMetrics}。
      */
     public static final RegistryObject<Item> TABLET =
-            ITEMS.register("tablet", () -> new PhoneItem(new Item.Properties().stacksTo(1), DeviceKind.TABLET));
+            ITEMS.register("tablet", () -> createDevice(new Item.Properties().stacksTo(1), DeviceKind.TABLET));
 }

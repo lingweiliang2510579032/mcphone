@@ -1,11 +1,18 @@
 package com.november.mcphone.feature.camera.client;
 
+import com.november.mcphone.core.client.PhoneClientSettings;
 import com.november.mcphone.core.client.PhoneKeys;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectRenderer;
+import com.november.mcphone.feature.camera.client.fx.CameraZoom;
+import com.november.mcphone.feature.recorder.client.RecorderOverlay;
+import com.november.mcphone.feature.recorder.client.VideoRecorder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
  * 相机模式的事件监听。三个事件都在游戏总线（NeoForge.EVENT_BUS），由 MCphoneClient 显式 addListener；
@@ -22,6 +29,8 @@ public final class CameraHandler {
 
         // 上一帧已是不含取景框的干净画面，可以抓取了
         if (CameraMode.shouldGrabNow()) {
+            boolean oneShot = QuickPhotoHandler.isOneShotActive();
+            QuickPhotoHandler.clearOneShot();
             CameraMode.finishCapture();
             // 文件名里带上坐标，相册看大图时用界面文字显示它——烧在照片上那一行在
             // 一百来像素宽的手机屏幕上只剩一两个像素高，读不出来。见 CameraStamp。
@@ -32,6 +41,10 @@ public final class CameraHandler {
                     msg -> {
                         if (mc.player != null) mc.player.displayClientMessage(msg, true);
                     });
+            if (oneShot) {
+                CameraMode.exit();
+                return;
+            }
         }
 
         // 退出优先于拍照：同一 tick 内两键同时按下时以退出为准
@@ -47,12 +60,51 @@ public final class CameraHandler {
         }
     }
 
-    public static void onRenderGui(RenderGuiEvent.Post event) {
+    public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         if (!CameraMode.isActive()) return;
+        double delta = event.getScrollDeltaY();
+        if (delta != 0.0) {
+            CameraZoom.onScroll(delta);
+            event.setCanceled(true);
+        }
+    }
 
+    public static void onComputeFov(ViewportEvent.ComputeFov event) {
+        if (!CameraMode.isActive()) return;
+        CameraZoom.tick();
+        if (CameraZoom.currentZoom() > 1.001f) {
+            event.setFOV(CameraZoom.applyToFov(event.getFOV()));
+        }
+    }
+
+    public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        boolean camActive = CameraMode.isActive();
+        if (!camActive && !VideoRecorder.isRecordingOrPaused() && !PhoneClientSettings.replayBufferEnabled()) {
+            return;
+        }
+
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+
+        if (!PhoneClientSettings.burnEffectsIntoVideo()) {
+            VideoRecorder.onRenderFrame(mc);
+        }
+
+        if (camActive) {
+            CameraZoom.tick();
+            CameraEffectRenderer.applyPostEffect(event.getGuiGraphics(), w, h, partialTick);
+        }
+
+        if (PhoneClientSettings.burnEffectsIntoVideo()) {
+            VideoRecorder.onRenderFrame(mc);
+        }
+
+        if (!camActive) {
+            RecorderOverlay.render(event.getGuiGraphics(), mc.font, w);
+            return;
+        }
 
         // 坐标戳画在下面那个 return 【之前】—— 那个 return 的意思正是"这一帧要被拍下来"，
         // 而它是相机里唯一要留在照片上的东西。位置换到 return 之后，照片上就没有坐标了，
@@ -73,7 +125,7 @@ public final class CameraHandler {
                 System.currentTimeMillis(),
                 // 模糊后处理要它来插值。false ＝ 不算暂停时的那一份，相机模式下
                 // 游戏本来就没暂停，两者一样，取跟着游戏时间的那个更合语义
-                event.getPartialTick().getGameTimeDeltaPartialTick(false));
+                partialTick);
     }
 
     /** 安全网：打开任意界面就退出相机模式，否则玩家会卡在没有 HUD 的状态里 */

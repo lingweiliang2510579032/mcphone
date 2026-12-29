@@ -14,6 +14,7 @@ import com.november.mcphone.api.client.ui.PhoneCanvas;
 import com.november.mcphone.core.PhoneItem;
 import com.november.mcphone.core.PhoneItemData;
 import com.november.mcphone.core.PhoneLocation;
+import com.november.mcphone.core.ServerFeatureFlags;
 import com.november.mcphone.platform.client.Draw;
 import com.november.mcphone.feature.chat.client.ChatAddContact;
 import com.november.mcphone.feature.chat.client.ChatConversation;
@@ -44,6 +45,7 @@ import com.november.mcphone.feature.settings.client.changelog.ChangelogClient;
 import com.november.mcphone.feature.settings.client.changelog.ChangelogPage;
 import com.november.mcphone.feature.settings.client.AppManagerDetail;
 import com.november.mcphone.feature.settings.client.AppManagerPage;
+import com.november.mcphone.feature.settings.client.CameraRecorderSettingsPage;
 import com.november.mcphone.feature.settings.client.SettingsList;
 import com.november.mcphone.feature.settings.client.DeviceNameEditor;
 import com.november.mcphone.feature.settings.client.FontColorPicker;
@@ -72,7 +74,7 @@ import java.util.UUID;
 /** 手机主屏幕 GUI：管理各页面之间的导航（{@link Mode}）、分发输入、兜住附属页面的异常 */
 public final class PhoneScreen extends PhoneScreenBase {
 
-    public enum Mode { MAIN, SETTINGS, WALLPAPER_PICKER, FONT_COLOR_PICKER, UI_SCALE, HUD, APP_MANAGER, APP_MANAGER_DETAIL, MUSIC_PLAYER, APP_STORE, APP_DETAIL, COMPANION_APPS, ADDON_PAGE, ABOUT, CHANGELOG, GALLERY, DEVICE_NAME, CHAT, CHAT_PROFILE, CHAT_PLAYER_PROFILE, CHAT_CONTACTS, CHAT_NEW_FRIENDS, CHAT_ADD_CONTACT, CHAT_CONVERSATION, CHAT_GROUP_CONVERSATION, CHAT_GROUP_CREATE, CHAT_GROUP_DETAILS, CHAT_PHOTO_PICKER, CHAT_STICKER_PICKER, NOTES, NOTE_EDIT, CLOCK, WEATHER, READER, TXT_BOOK, VAULT, AUTHOR_KEY }
+    public enum Mode { MAIN, SETTINGS, WALLPAPER_PICKER, FONT_COLOR_PICKER, UI_SCALE, HUD, CAMERA_RECORDER_SETTINGS, APP_MANAGER, APP_MANAGER_DETAIL, MUSIC_PLAYER, APP_STORE, APP_DETAIL, COMPANION_APPS, ADDON_PAGE, ABOUT, CHANGELOG, GALLERY, DEVICE_NAME, CHAT, CHAT_PROFILE, CHAT_PLAYER_PROFILE, CHAT_CONTACTS, CHAT_NEW_FRIENDS, CHAT_ADD_CONTACT, CHAT_CONVERSATION, CHAT_GROUP_CONVERSATION, CHAT_GROUP_CREATE, CHAT_GROUP_DETAILS, CHAT_PHOTO_PICKER, CHAT_STICKER_PICKER, NOTES, NOTE_EDIT, CLOCK, WEATHER, READER, TXT_BOOK, VAULT, AUTHOR_KEY }
 
     private final long openTimeMs;
     private boolean animationDone;
@@ -82,6 +84,7 @@ public final class PhoneScreen extends PhoneScreenBase {
     private final FontColorPicker fontColorPicker = new FontColorPicker();
     private final UiScalePage uiScalePage = new UiScalePage();
     private final HudPage hudPage = new HudPage();
+    private final CameraRecorderSettingsPage cameraRecorderSettingsPage = new CameraRecorderSettingsPage();
 
     private final SettingsList settingsList = new SettingsList();
     private final List<SettingsList.Item> settingItems = new ArrayList<>();
@@ -390,9 +393,15 @@ public final class PhoneScreen extends PhoneScreenBase {
         // 与界面大小那一页同理：拖着条被导航栏带走时，那一次拖动也要落盘
         if (this.mode == Mode.HUD) hudPage.close();
         if (target == Mode.HUD) hudPage.open();
+        if (target == Mode.CAMERA_RECORDER_SETTINGS) cameraRecorderSettingsPage.open();
 
         this.mode = target;
         settingsList.open();
+    }
+
+    public void openGalleryVideos() {
+        navigateTo(Mode.GALLERY);
+        gallery.openVideosTab();
     }
 
     public void back() {
@@ -551,6 +560,11 @@ public final class PhoneScreen extends PhoneScreenBase {
      * 主屏与 ADDON_PAGE 之间的模式切换都在这里面，另写一条迟早两边不一样。
      */
     public void launchApp(IPhoneApp app) {
+        if (app == null) return;
+        if (!ServerFeatureFlags.isAppAllowed(app.getId())) {
+            tellPlayer("mcphone.app.disabled_by_server");
+            return;
+        }
         IPhonePage page;
         try {
             page = app.openPage();
@@ -826,7 +840,8 @@ public final class PhoneScreen extends PhoneScreenBase {
         // 得从主屏重新点进设置
         if (mode == Mode.ABOUT || mode == Mode.WALLPAPER_PICKER
                 || mode == Mode.FONT_COLOR_PICKER || mode == Mode.UI_SCALE
-                || mode == Mode.HUD || mode == Mode.APP_MANAGER) {
+                || mode == Mode.HUD || mode == Mode.CAMERA_RECORDER_SETTINGS
+                || mode == Mode.APP_MANAGER) {
             navigateTo(Mode.SETTINGS);
             return true;
         }
@@ -1083,6 +1098,9 @@ public final class PhoneScreen extends PhoneScreenBase {
             case HUD               -> hudPage.render(g, phoneLeft, phoneTop,
                     sw, sh, statusH, navH,
                     mouseX, mouseY, font);
+            case CAMERA_RECORDER_SETTINGS -> cameraRecorderSettingsPage.render(g, phoneLeft, phoneTop,
+                    sw, sh, statusH, navH,
+                    mouseX, mouseY, font);
             case APP_MANAGER       -> appManagerPage.render(g, phoneLeft, phoneTop,
                     sw, sh, statusH, navH,
                     mouseX, mouseY, partialTick, font);
@@ -1189,6 +1207,9 @@ public final class PhoneScreen extends PhoneScreenBase {
                 () -> navigateTo(Mode.HUD),
                 () -> Component.translatable(PhoneHudPlacement.enabled()
                         ? "mcphone.gui.on" : "mcphone.gui.off").getString()));
+        settingItems.add(new SettingsList.Item(
+                Component.translatable("mcphone.settings.camera_recorder").getString(),
+                () -> navigateTo(Mode.CAMERA_RECORDER_SETTINGS)));
         settingItems.add(new SettingsList.Item(
                 Component.translatable("mcphone.settings.device_name").getString(),
                 () -> navigateTo(Mode.DEVICE_NAME),
@@ -1458,6 +1479,10 @@ public final class PhoneScreen extends PhoneScreenBase {
                 if (hudPage.consumeEditRequest() && minecraft != null) {
                     minecraft.setScreen(new PhoneHudEditor(metrics));
                 }
+                yield true;
+            }
+            case CAMERA_RECORDER_SETTINGS -> {
+                cameraRecorderSettingsPage.mouseClicked(mx, my, button);
                 yield true;
             }
             case FONT_COLOR_PICKER -> {
@@ -1854,6 +1879,7 @@ public final class PhoneScreen extends PhoneScreenBase {
         if (mode == Mode.APP_MANAGER && appManagerPage.mouseScrolled(scrollY)) return true;
         if (mode == Mode.APP_MANAGER_DETAIL && appManagerDetail.mouseScrolled(scrollY, font)) return true;
         if (mode == Mode.ABOUT && aboutPage.mouseScrolled(scrollY, font)) return true;
+        if (mode == Mode.CAMERA_RECORDER_SETTINGS && cameraRecorderSettingsPage.mouseScrolled(scrollY)) return true;
         if (mode == Mode.VAULT && vaultPage.mouseScrolled(scrollY, font)) return true;
         if (mode == Mode.AUTHOR_KEY && authorKeyPage.mouseScrolled(scrollY, font)) return true;
         if (mode == Mode.ADDON_PAGE) {

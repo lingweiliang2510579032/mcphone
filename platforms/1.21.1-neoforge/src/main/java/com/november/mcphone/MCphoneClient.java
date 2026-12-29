@@ -1,9 +1,12 @@
 package com.november.mcphone;
 
 import com.november.mcphone.platform.client.ClientTicks;
+import com.november.mcphone.core.ServerFeatureFlags;
 import com.november.mcphone.core.client.AppHotkeyHandler;
 import com.november.mcphone.core.client.ClientConfig;
 import com.november.mcphone.core.client.MCphoneKeyBindings;
+import com.november.mcphone.core.client.PhoneHandMotion;
+import com.november.mcphone.core.client.PhoneHandPoseHandler;
 import com.november.mcphone.core.client.PhoneHud;
 import com.november.mcphone.core.client.PhoneKeyHandler;
 import com.november.mcphone.core.client.PhoneScreenOnSync;
@@ -14,7 +17,10 @@ import com.november.mcphone.core.client.PhoneSkin;
 import com.november.mcphone.core.menu.ModMenus;
 import com.november.mcphone.core.script.client.tex.AppTextures;
 import com.november.mcphone.feature.camera.client.CameraFlash;
+import com.november.mcphone.feature.camera.client.CameraFxShader;
 import com.november.mcphone.feature.camera.client.CameraHandler;
+import com.november.mcphone.feature.camera.client.QuickPhotoHandler;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectRenderer;
 import com.november.mcphone.feature.chat.client.ChatImageCache;
 import com.november.mcphone.feature.chat.client.ChatImageSender;
 import com.november.mcphone.feature.chat.client.ChatClientEvents;
@@ -25,9 +31,13 @@ import com.november.mcphone.feature.music.client.NetSongPlayback;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
 import com.november.mcphone.feature.notes.net.NotesClientCache;
+import com.november.mcphone.feature.publicchat.client.PublicChatHistory;
+import com.november.mcphone.feature.recorder.client.VideoKeyHandler;
+import com.november.mcphone.feature.recorder.client.VideoRecorder;
 import com.november.mcphone.feature.store.net.StoreClientCache;
 import com.november.mcphone.feature.clock.client.PlayTime;
 import com.november.mcphone.feature.terminal.client.TerminalSlotScreen;
+import com.november.mcphone.feature.warehouse.client.CloudWarehouseScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.api.distmarker.Dist;
@@ -38,6 +48,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -77,6 +88,8 @@ public class MCphoneClient {
         NeoForge.EVENT_BUS.addListener(CameraHandler::onClientTick);
 
         ClientTicks.onEndTick(PhoneKeyHandler::tick);
+        ClientTicks.onEndTick(QuickPhotoHandler::tick);
+        ClientTicks.onEndTick(VideoKeyHandler::tick);
 
         // 手机进出副手、Alt 按下松开都在这条 tick 里判，见 PhoneHud
         NeoForge.EVENT_BUS.addListener(PhoneHud::onClientTick);
@@ -95,6 +108,9 @@ public class MCphoneClient {
         // 鼠标键单独一条：那类事件与键盘的不是同一个类，而且它可以取消
         NeoForge.EVENT_BUS.addListener(AppHotkeyHandler::onKeyInput);
         NeoForge.EVENT_BUS.addListener(AppHotkeyHandler::onMouseInput);
+        NeoForge.EVENT_BUS.addListener(PhoneHandPoseHandler::onRenderHand);
+        NeoForge.EVENT_BUS.addListener(
+                (ClientChatReceivedEvent event) -> PublicChatHistory.record(event.getMessage()));
 
         // 每 tick 泵一次音频流；没在放的时候第一行就返回
         ClientTicks.onEndTick(LocalPlayback::tick);
@@ -107,6 +123,9 @@ public class MCphoneClient {
         LocalPlayback.setEndListener(MusicController::onTrackEnded);
         NeoForge.EVENT_BUS.addListener(CameraHandler::onRenderGui);
         NeoForge.EVENT_BUS.addListener(CameraHandler::onScreenOpening);
+        NeoForge.EVENT_BUS.addListener(CameraHandler::onMouseScroll);
+        NeoForge.EVENT_BUS.addListener(CameraHandler::onComputeFov);
+        CameraEffectRenderer.setShaderBackend(new CameraFxShader());
 
         // 退出世界时清掉这个存档/服务器的状态。不清的话，下一个世界会先闪出上一个的数据，
         // 音乐还在放，OpenAL 设备句柄也会漏
@@ -125,6 +144,10 @@ public class MCphoneClient {
                     NotesClientCache.clear();
                     StoreClientCache.clear();
                     PhoneScreenRegistry.unloadWorld();
+                    PublicChatHistory.clear();
+                    PhoneHandMotion.reset();
+                    ServerFeatureFlags.resetToDefaults();
+                    VideoRecorder.onWorldLeave();
 
                     PlayTime.onWorldLeave();
 
@@ -176,6 +199,7 @@ public class MCphoneClient {
             PhoneSkin.clearCache();
             AppTextures.clearCache();
             CameraFlash.dispose();
+            CameraEffectRenderer.disposeShader();
         });
     }
 
@@ -184,6 +208,7 @@ public class MCphoneClient {
     static void onRegisterMenuScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.DISC_BAY.get(), DiscBayScreen::new);
         event.register(ModMenus.TERMINAL_SLOT.get(), TerminalSlotScreen::new);
+        event.register(ModMenus.CLOUD_WAREHOUSE.get(), CloudWarehouseScreen::new);
     }
 
     @SubscribeEvent

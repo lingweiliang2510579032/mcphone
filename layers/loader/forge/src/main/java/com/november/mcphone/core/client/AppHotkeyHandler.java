@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.november.mcphone.MCphone;
 import com.november.mcphone.api.client.app.IPhoneApp;
 import com.november.mcphone.core.PhoneLocation;
+import com.november.mcphone.core.ServerFeatureFlags;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
@@ -122,6 +123,7 @@ public final class AppHotkeyHandler {
         // 完全可能没装这个 App。此时什么都不做，也不提示——按错键是很常见的事，
         // 为此弹一句话反而聒噪（开机键那边同一条规矩）
         if (!PhoneScreenRegistry.isInstalled(appId)) return false;
+        if (!ServerFeatureFlags.isAppAllowed(appId)) return false;
 
         IPhoneApp app = PhoneScreenRegistry.getApp(appId);
         if (app == null) return false;    // 目录里没有＝前置模组这局没装，不可用

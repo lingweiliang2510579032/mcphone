@@ -7,6 +7,7 @@ import com.november.mcphone.core.client.PhoneTheme;
 import com.november.mcphone.core.client.GuiUtil;
 import com.november.mcphone.core.client.ImageCodec;
 import com.november.mcphone.core.client.ImageFolder;
+import com.november.mcphone.feature.recorder.client.VideoLibrary;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -95,8 +96,15 @@ public final class Gallery {
     private boolean openFolderHovered;
 
     /** 单张查看里鼠标悬停的按钮 */
-    private enum ViewBtn { NONE, BACK, PREV, NEXT, DELETE }
+    private enum ViewBtn { NONE, BACK, PREV, NEXT, DELETE, PLAY }
     private ViewBtn hoveredBtn = ViewBtn.NONE;
+
+    private enum Tab { PHOTOS, VIDEOS }
+    private Tab tab = Tab.PHOTOS;
+    private int hoveredTab = 0; // -1 photos, 1 videos, 0 none
+    private int videoViewing = -1;
+    private int videoPage = 0;
+    private int hoveredVideoIdx = -1;
 
     /**
      * 删除是否已"上膛"。
@@ -112,10 +120,25 @@ public final class Gallery {
     /** 进入相册时调用：重扫目录，这样刚拍的照片立刻可见 */
     public void open() {
         PhotoLibrary.refresh();
+        VideoLibrary.refresh();
         page = 0;
+        videoPage = 0;
         hoveredIdx = -1;
+        hoveredVideoIdx = -1;
         hoveredPager = 0;
+        hoveredTab = 0;
         openFolderHovered = false;
+        viewing = -1;
+        videoViewing = -1;
+        deleteArmed = false;
+        tab = Tab.PHOTOS;
+    }
+
+    public void openVideosTab() {
+        VideoLibrary.refresh();
+        tab = Tab.VIDEOS;
+        videoPage = 0;
+        videoViewing = -1;
         viewing = -1;
         deleteArmed = false;
     }
@@ -126,6 +149,7 @@ public final class Gallery {
      */
     public void close() {
         PhotoLibrary.releaseAll();
+        VideoLibrary.releaseAll();
     }
 
     //  渲染
@@ -135,14 +159,25 @@ public final class Gallery {
                        int mouseX, int mouseY, Font font) {
 
         final List<ImageFolder.Entry> photos = PhotoLibrary.getPhotos();
+        final List<VideoLibrary.Entry> videos = VideoLibrary.entries();
 
-        // 照片可能在查看期间被删空，或下标越界，此时退回网格
-        if (viewing >= photos.size()) viewing = photos.isEmpty() ? -1 : photos.size() - 1;
-        if (viewing >= 0) {
-            openFolderHovered = false;   // 单张查看里没有这一行，别让上一帧的悬停留着
-            renderViewer(g, phoneLeft, phoneTop, screenW, screenH, statusH, navH,
-                    mouseX, mouseY, font, photos);
-            return;
+        if (tab == Tab.VIDEOS) {
+            if (videoViewing >= videos.size()) videoViewing = videos.isEmpty() ? -1 : videos.size() - 1;
+            if (videoViewing >= 0) {
+                openFolderHovered = false;
+                renderVideoViewer(g, phoneLeft, phoneTop, screenW, screenH, statusH, navH,
+                        mouseX, mouseY, font, videos);
+                return;
+            }
+        } else {
+            // 照片可能在查看期间被删空，或下标越界，此时退回网格
+            if (viewing >= photos.size()) viewing = photos.isEmpty() ? -1 : photos.size() - 1;
+            if (viewing >= 0) {
+                openFolderHovered = false;   // 单张查看里没有这一行，别让上一帧的悬停留着
+                renderViewer(g, phoneLeft, phoneTop, screenW, screenH, statusH, navH,
+                        mouseX, mouseY, font, photos);
+                return;
+            }
         }
 
         int x = phoneLeft + PAD;
@@ -159,17 +194,43 @@ public final class Gallery {
 
         // 总数往左让一格。让不下就不画：屏幕只有 120 宽，而一个读数不值得把那个键挤掉，
         // 也不值得压在标题上。中英文的字宽差着一倍，所以是量出来的，不是写死的
-        if (!photos.isEmpty()) {
-            String count = String.valueOf(photos.size());
+        int itemTotal = tab == Tab.VIDEOS ? videos.size() : photos.size();
+        if (itemTotal > 0) {
+            String count = String.valueOf(itemTotal);
             int countX = openX - HEADER_GAP - font.width(count);
             if (countX >= x + font.width(title) + HEADER_GAP) {
                 g.drawString(font, count, countX, y, colorHint(), false);
             }
         }
-        y += font.lineHeight + 4;
+        y += font.lineHeight + 3;
+
+        // ---- 照片 / 视频 分页标签 ----
+        int tabH = 11;
+        int halfW = (w - 2) / 2;
+        boolean onPhotosTab = mouseX >= x && mouseX < x + halfW && mouseY >= y && mouseY < y + tabH;
+        boolean onVideosTab = mouseX >= x + halfW + 2 && mouseX < x + w && mouseY >= y && mouseY < y + tabH;
+        hoveredTab = onPhotosTab ? -1 : (onVideosTab ? 1 : 0);
+
+        g.fill(x, y, x + halfW, y + tabH,
+                tab == Tab.PHOTOS ? 0xAA2E82D6 : (onPhotosTab ? PhoneTheme.COLOR_HOVER_STRONG : 0x5510141C));
+        g.fill(x + halfW + 2, y, x + w, y + tabH,
+                tab == Tab.VIDEOS ? 0xAA2E82D6 : (onVideosTab ? PhoneTheme.COLOR_HOVER_STRONG : 0x5510141C));
+
+        String lblP = GuiUtil.truncate(font, Component.translatable("mcphone.gallery.tab.photos").getString(), halfW - 4);
+        String lblV = GuiUtil.truncate(font, Component.translatable("mcphone.gallery.tab.videos").getString(), (w - halfW - 2) - 4);
+        g.drawString(font, lblP, x + (halfW - font.width(lblP)) / 2, y + 1,
+                tab == Tab.PHOTOS ? 0xFFFFFFFF : FontPalette.subtle(), false);
+        g.drawString(font, lblV, x + halfW + 2 + ((w - halfW - 2) - font.width(lblV)) / 2, y + 1,
+                tab == Tab.VIDEOS ? 0xFFFFFFFF : FontPalette.subtle(), false);
+        y += tabH + 2;
 
         g.fill(x, y, x + w, y + 1, PhoneTheme.COLOR_DIVIDER);
-        y += 4;
+        y += 3;
+
+        if (tab == Tab.VIDEOS) {
+            renderVideoGrid(g, font, x, y, w, phoneTop, screenH, navH, mouseX, mouseY, statusH, videos);
+            return;
+        }
 
         // ---- 空相册 ----
         if (photos.isEmpty()) {
@@ -395,6 +456,11 @@ public final class Gallery {
 
     /** 退出单张查看回到网格。返回 false 表示本来就在网格。 */
     public boolean backToGrid() {
+        if (tab == Tab.VIDEOS && videoViewing >= 0) {
+            videoViewing = -1;
+            deleteArmed = false;
+            return true;
+        }
         if (viewing < 0) return false;
         viewing = -1;
         deleteArmed = false;
@@ -410,34 +476,224 @@ public final class Gallery {
         if (perPage > 0) page = index / perPage;
     }
 
+    private void renderVideoGrid(GuiGraphics g, Font font, int x, int y, int w,
+                                 int phoneTop, int screenH, int navH,
+                                 int mouseX, int mouseY, int statusH,
+                                 List<VideoLibrary.Entry> videos) {
+        if (videos.isEmpty()) {
+            g.drawString(font, Component.translatable("mcphone.gallery.videos.empty").getString(),
+                    x, y, colorHint(), false);
+            g.drawString(font, Component.translatable("mcphone.gallery.videos.empty_hint").getString(),
+                    x, y + font.lineHeight + 2, colorHint(), false);
+            hoveredVideoIdx = -1;
+            hoveredPager = 0;
+            GuiUtil.drawFolderTooltip(g, font, openFolderHovered, x, phoneTop + statusH + 4, w);
+            return;
+        }
+
+        final int pagerH = font.lineHeight + 4;
+        final int gridTop = y;
+        final int gridBottom = phoneTop + screenH - navH - pagerH - 2;
+        int cols = PhotoGridPainter.colsFor(w);
+        this.perPage = cols * PhotoGridPainter.rowsFor(gridBottom - gridTop);
+
+        int pageCount = Math.max(1, (videos.size() + perPage - 1) / perPage);
+        if (videoPage >= pageCount) videoPage = pageCount - 1;
+        if (videoPage < 0) videoPage = 0;
+
+        int gridX = x + (w - PhotoGridPainter.gridWidth(cols)) / 2;
+        hoveredVideoIdx = -1;
+        int first = videoPage * perPage;
+        int last = Math.min(first + perPage, videos.size());
+
+        for (int i = first; i < last; i++) {
+            int slot = i - first;
+            int cx = PhotoGridPainter.cellX(gridX, slot, cols);
+            int cy = PhotoGridPainter.cellY(gridTop, slot, cols);
+            boolean hovered = PhotoGridPainter.cellHit(cx, cy, mouseX, mouseY);
+            if (hovered) hoveredVideoIdx = i;
+
+            VideoLibrary.Entry ve = videos.get(i);
+            g.fill(cx, cy, cx + PhotoGridPainter.CELL_W, cy + PhotoGridPainter.CELL_H, PhoneTheme.COLOR_SCRIM);
+            ImageCodec.Texture thumb = VideoLibrary.thumbnail(ve);
+            if (thumb != null) {
+                GuiUtil.drawFitted(g, thumb, cx + 1, cy + 1,
+                        PhotoGridPainter.CELL_W - 2, PhotoGridPainter.CELL_H - 2);
+            } else {
+                String fmt = ve.extension();
+                g.drawString(font, fmt,
+                        cx + (PhotoGridPainter.CELL_W - font.width(fmt)) / 2,
+                        cy + (PhotoGridPainter.CELL_H - font.lineHeight) / 2,
+                        colorHint(), false);
+            }
+            // Corner extension badge
+            g.fill(cx + 1, cy + 1, cx + font.width(ve.extension()) + 3, cy + font.lineHeight + 1, 0xAA0A1018);
+            g.drawString(font, ve.extension(), cx + 2, cy + 1, FontPalette.link(), false);
+            if (hovered) {
+                g.fill(cx, cy, cx + PhotoGridPainter.CELL_W, cy + 1, colorCellBorder());
+                g.fill(cx, cy + PhotoGridPainter.CELL_H - 1, cx + PhotoGridPainter.CELL_W, cy + PhotoGridPainter.CELL_H, colorCellBorder());
+                g.fill(cx, cy, cx + 1, cy + PhotoGridPainter.CELL_H, colorCellBorder());
+                g.fill(cx + PhotoGridPainter.CELL_W - 1, cy, cx + PhotoGridPainter.CELL_W, cy + PhotoGridPainter.CELL_H, colorCellBorder());
+            }
+        }
+
+        hoveredPager = PhotoGridPainter.pager(g, font, x, gridBottom + 2, w, pagerH,
+                videoPage, pageCount, mouseX, mouseY);
+        GuiUtil.drawFolderTooltip(g, font, openFolderHovered, x, phoneTop + statusH + 4, w);
+    }
+
+    private void renderVideoViewer(GuiGraphics g, int phoneLeft, int phoneTop,
+                                   int screenW, int screenH, int statusH, int navH,
+                                   int mouseX, int mouseY, Font font,
+                                   List<VideoLibrary.Entry> videos) {
+        VideoLibrary.Entry ve = videos.get(videoViewing);
+        final int x = phoneLeft + PAD;
+        final int w = screenW - PAD * 2;
+        final int rowH = font.lineHeight + 2;
+        int headerY = phoneTop + statusH + 4;
+
+        String back = ARROW_PREV + " " + Component.translatable("mcphone.gallery.back").getString();
+        boolean onBack = mouseX >= x - HIT_PAD && mouseX < x + font.width(back) + HIT_PAD
+                && mouseY >= headerY - HIT_PAD && mouseY < headerY + font.lineHeight + HIT_PAD;
+        g.drawString(font, back, x, headerY, onBack ? colorCellBorder() : colorPager(), false);
+
+        String del = Component.translatable(
+                deleteArmed ? "mcphone.gallery.delete_confirm" : "mcphone.gallery.delete").getString();
+        int delMaxW = w - font.width(back) - 6;
+        del = GuiUtil.truncate(font, del, delMaxW);
+        int delW = font.width(del);
+        int delX = x + w - delW;
+        boolean onDelete = mouseX >= delX - HIT_PAD && mouseX < delX + delW + HIT_PAD
+                && mouseY >= headerY - HIT_PAD && mouseY < headerY + font.lineHeight + HIT_PAD;
+        g.drawString(font, del, delX, headerY,
+                deleteArmed ? FontPalette.dangerArmed() : (onDelete ? FontPalette.danger() : colorPager()), false);
+
+        int previewTop = headerY + rowH + 3;
+        int btnRowY = phoneTop + screenH - navH - rowH - 2;
+        int metaRowY = btnRowY - rowH;
+        int playBtnY = metaRowY - 17;
+        int previewBottom = playBtnY - 3;
+
+        g.fill(phoneLeft, previewTop, phoneLeft + screenW, previewBottom, PhoneTheme.COLOR_OVERLAY);
+        ImageCodec.Texture thumb = VideoLibrary.thumbnail(ve);
+        if (thumb != null) {
+            GuiUtil.drawFitted(g, thumb, phoneLeft + 2, previewTop + 2,
+                    screenW - 4, Math.max(8, previewBottom - previewTop - 4));
+        } else {
+            String noThumb = ve.extension() + " VIDEO";
+            g.drawString(font, noThumb,
+                    phoneLeft + (screenW - font.width(noThumb)) / 2,
+                    previewTop + (previewBottom - previewTop - font.lineHeight) / 2,
+                    colorHint(), false);
+        }
+
+        boolean onPlay = mouseX >= x && mouseX < x + w && mouseY >= playBtnY && mouseY < playBtnY + 14;
+        g.fill(x, playBtnY, x + w, playBtnY + 14, onPlay ? 0xCC2E82D6 : 0xAA1F2B38);
+        String playLbl = Component.translatable("mcphone.gallery.video.play").getString();
+        g.drawString(font, playLbl, x + (w - font.width(playLbl)) / 2, playBtnY + 3, 0xFFFFFFFF, false);
+
+        String info = ve.extension() + " · " + VideoLibrary.formatSize(ve.sizeBytes());
+        info = GuiUtil.truncate(font, info + " · " + ve.fileName(), w);
+        g.drawString(font, info, x + (w - font.width(info)) / 2, metaRowY, colorHint(), false);
+
+        boolean canPrev = videoViewing > 0;
+        boolean canNext = videoViewing < videos.size() - 1;
+        boolean onPrev = mouseX >= x && mouseX < x + ARROW_HIT_W && mouseY >= btnRowY && mouseY < btnRowY + rowH;
+        boolean onNext = mouseX >= x + w - ARROW_HIT_W && mouseX < x + w && mouseY >= btnRowY && mouseY < btnRowY + rowH;
+        g.drawString(font, ARROW_PREV, x, btnRowY,
+                canPrev ? (onPrev ? colorCellBorder() : colorPager()) : colorPagerOff(), false);
+        g.drawString(font, ARROW_NEXT, x + w - font.width(ARROW_NEXT), btnRowY,
+                canNext ? (onNext ? colorCellBorder() : colorPager()) : colorPagerOff(), false);
+        String idx = (videoViewing + 1) + "/" + videos.size();
+        g.drawString(font, idx, x + (w - font.width(idx)) / 2, btnRowY, colorPager(), false);
+
+        hoveredBtn = onBack ? ViewBtn.BACK
+                : onPlay ? ViewBtn.PLAY
+                : (onPrev && canPrev) ? ViewBtn.PREV
+                : (onNext && canNext) ? ViewBtn.NEXT
+                : onDelete ? ViewBtn.DELETE
+                : ViewBtn.NONE;
+    }
+
     //  交互
 
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return false;
 
-        if (viewing >= 0) {
+        if (tab == Tab.VIDEOS && videoViewing >= 0) {
+            switch (hoveredBtn) {
+                case BACK -> backToGrid();
+                case PLAY -> VideoLibrary.openVideo(VideoLibrary.get(videoViewing));
+                case PREV -> stepVideo(-1);
+                case NEXT -> stepVideo(1);
+                case DELETE -> confirmVideoDelete();
+                case NONE -> deleteArmed = false;
+            }
+            return true;
+        }
+
+        if (tab == Tab.PHOTOS && viewing >= 0) {
             switch (hoveredBtn) {
                 case BACK   -> backToGrid();
                 case PREV   -> step(-1);
                 case NEXT   -> step(1);
                 case DELETE -> confirmDelete();
-                case NONE   -> deleteArmed = false;   // 点空白处即卸掉上膛的删除
+                case PLAY, NONE -> deleteArmed = false;   // 点空白处即卸掉上膛的删除
             }
             return true;
         }
 
+        if (hoveredTab < 0) {
+            tab = Tab.PHOTOS;
+            deleteArmed = false;
+            return true;
+        }
+        if (hoveredTab > 0) {
+            VideoLibrary.refresh();
+            tab = Tab.VIDEOS;
+            deleteArmed = false;
+            return true;
+        }
+
         if (openFolderHovered) {
-            // 交给系统自己的文件管理器开，不弹任何 Java 的窗口：AWT 的选择器在 macOS 上
-            // 要与游戏抢主线程。目录不存在时先建出来——玩家点它的时候相册多半正是空的
-            ImageFolder.openInFileManager(PhotoLibrary.folder().ensureDirectory());
+            if (tab == Tab.VIDEOS) {
+                VideoLibrary.openFolder();
+            } else {
+                // 交给系统自己的文件管理器开，不弹任何 Java 的窗口：AWT 的选择器在 macOS 上
+                // 要与游戏抢主线程。目录不存在时先建出来——玩家点它的时候相册多半正是空的
+                ImageFolder.openInFileManager(PhotoLibrary.folder().ensureDirectory());
+            }
             return true;
         }
 
         if (hoveredPager < 0) { flip(-1); return true; }
         if (hoveredPager > 0) { flip(1); return true; }
 
-        if (hoveredIdx >= 0) { openViewer(hoveredIdx); return true; }
+        if (tab == Tab.VIDEOS && hoveredVideoIdx >= 0) {
+            videoViewing = hoveredVideoIdx;
+            deleteArmed = false;
+            if (perPage > 0) videoPage = videoViewing / perPage;
+            return true;
+        }
+        if (tab == Tab.PHOTOS && hoveredIdx >= 0) { openViewer(hoveredIdx); return true; }
         return false;
+    }
+
+    private void confirmVideoDelete() {
+        if (!deleteArmed) { deleteArmed = true; return; }
+        deleteArmed = false;
+        VideoLibrary.Entry ve = VideoLibrary.get(videoViewing);
+        if (ve == null || !VideoLibrary.delete(ve)) return;
+        int n = VideoLibrary.count();
+        if (n == 0) videoViewing = -1;
+        else if (videoViewing >= n) videoViewing = n - 1;
+    }
+
+    private void stepVideo(int delta) {
+        int n = VideoLibrary.count();
+        if (n == 0) { videoViewing = -1; return; }
+        videoViewing = Math.max(0, Math.min(videoViewing + delta, n - 1));
+        deleteArmed = false;
     }
 
     /**
@@ -462,6 +718,11 @@ public final class Gallery {
     public boolean mouseScrolled(double scrollY) {
         if (scrollY == 0) return false;
         int dir = scrollY < 0 ? 1 : -1;
+        if (tab == Tab.VIDEOS) {
+            if (videoViewing >= 0) stepVideo(dir);
+            else flip(dir);
+            return true;
+        }
         if (viewing >= 0) step(dir);
         else flip(dir);
         return true;
@@ -473,6 +734,14 @@ public final class Gallery {
      * 单张查看：方向键切换照片，Home/End 跳到最新/最旧。
      */
     public boolean keyPressed(int keyCode) {
+        if (tab == Tab.VIDEOS) {
+            boolean inViewer = videoViewing >= 0;
+            return switch (keyCode) {
+                case 262, 264 -> { if (inViewer) stepVideo(1); else flip(1); yield true; }
+                case 263, 265 -> { if (inViewer) stepVideo(-1); else flip(-1); yield true; }
+                default -> false;
+            };
+        }
         boolean inViewer = viewing >= 0;
         switch (keyCode) {
             case 262, 264 -> { if (inViewer) step(1);  else flip(1);  return true; }   // → ↓
@@ -491,6 +760,11 @@ public final class Gallery {
     }
 
     private void flip(int delta) {
+        if (tab == Tab.VIDEOS) {
+            int target = videoPage + delta;
+            videoPage = Math.max(0, Math.min(target, lastVideoPage()));
+            return;
+        }
         int target = page + delta;
         // 到头就停住，不循环——不然一直滚轮会在首尾之间反复跳
         page = Math.max(0, Math.min(target, lastPage()));
@@ -498,6 +772,12 @@ public final class Gallery {
 
     private int lastPage() {
         int n = PhotoLibrary.count();
+        if (n == 0 || perPage <= 0) return 0;
+        return (n + perPage - 1) / perPage - 1;
+    }
+
+    private int lastVideoPage() {
+        int n = VideoLibrary.count();
         if (n == 0 || perPage <= 0) return 0;
         return (n + perPage - 1) / perPage - 1;
     }

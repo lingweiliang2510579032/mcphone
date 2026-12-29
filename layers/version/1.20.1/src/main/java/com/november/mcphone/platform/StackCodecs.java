@@ -1,6 +1,8 @@
 package com.november.mcphone.platform;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Optional;
@@ -39,5 +41,15 @@ public final class StackCodecs {
         return ItemStack.CODEC.optionalFieldOf(name).xmap(
                 opt -> opt.orElse(ItemStack.EMPTY),
                 stack -> stack.isEmpty() ? Optional.<ItemStack>empty() : Optional.of(stack));
+    }
+
+    public static CompoundTag saveToTag(ItemStack stack, RegistryAccess registries) {
+        if (stack == null || stack.isEmpty()) return new CompoundTag();
+        return stack.save(new CompoundTag());
+    }
+
+    public static ItemStack loadFromTag(CompoundTag tag, RegistryAccess registries) {
+        if (tag == null || tag.isEmpty()) return ItemStack.EMPTY;
+        return ItemStack.of(tag);
     }
 }

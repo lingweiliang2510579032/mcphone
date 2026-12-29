@@ -1,6 +1,9 @@
 package com.november.mcphone.core;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+
+import java.util.List;
 
 /**
  * 服主的开关 —— 这台服务器允许手机做什么。
@@ -40,6 +43,18 @@ public final class ServerConfig {
 
     /** 装在手机卡槽里的终端要不要一直保持满电 */
     public static final ForgeConfigSpec.BooleanValue TERMINAL_KEEP_POWERED;
+
+    /** Whether built-in public chat app is enabled on this server */
+    public static final ForgeConfigSpec.BooleanValue ENABLE_PUBLIC_CHAT;
+
+    /** Whether built-in cloud warehouse app is enabled on this server */
+    public static final ForgeConfigSpec.BooleanValue ENABLE_CLOUD_WAREHOUSE;
+
+    /** Number of 54-slot pages in cloud warehouse per player (1..8) */
+    public static final ForgeConfigSpec.IntValue CLOUD_WAREHOUSE_PAGES;
+
+    /** Dimension IDs where cloud warehouse cannot be opened */
+    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> CLOUD_WAREHOUSE_BLOCKED_DIMENSIONS;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
@@ -106,6 +121,28 @@ public final class ServerConfig {
                 .translation("mcphone.config.terminal_keep_powered")
                 .define("terminalKeepPowered", true);
 
+        ENABLE_PUBLIC_CHAT = builder
+                .comment("Enable or disable the optional Public Chat app in the App Store and server-side chat integration.",
+                        "When disabled, the app is hidden from the store and blocked from opening.")
+                .translation("mcphone.config.enable_public_chat")
+                .define("enablePublicChat", true);
+
+        ENABLE_CLOUD_WAREHOUSE = builder
+                .comment("Enable or disable the optional Cloud Warehouse app on this server.",
+                        "When disabled, the app is hidden from the store and server menu requests are rejected.")
+                .translation("mcphone.config.enable_cloud_warehouse")
+                .define("enableCloudWarehouse", true);
+
+        CLOUD_WAREHOUSE_PAGES = builder
+                .comment("Number of 54-slot pages available per player in Cloud Warehouse (1..8).")
+                .translation("mcphone.config.cloud_warehouse_pages")
+                .defineInRange("cloudWarehousePages", 4, 1, 8);
+
+        CLOUD_WAREHOUSE_BLOCKED_DIMENSIONS = builder
+                .comment("List of dimension resource IDs (e.g. minecraft:the_end) where opening Cloud Warehouse is blocked.")
+                .translation("mcphone.config.cloud_warehouse_blocked_dimensions")
+                .defineListAllowEmpty("cloudWarehouseBlockedDimensions", List.of(), o -> o instanceof String);
+
         builder.pop();
         SPEC = builder.build();
     }
@@ -146,6 +183,40 @@ public final class ServerConfig {
     public static boolean terminalKeepPowered() {
         return !SPEC.isLoaded() || TERMINAL_KEEP_POWERED.get();
     }
+
+    public static boolean enablePublicChat() {
+        return !SPEC.isLoaded() || ENABLE_PUBLIC_CHAT.get();
+    }
+
+    public static boolean enableCloudWarehouse() {
+        return !SPEC.isLoaded() || ENABLE_CLOUD_WAREHOUSE.get();
+    }
+
+    public static int cloudWarehousePages() {
+        return SPEC.isLoaded() ? CLOUD_WAREHOUSE_PAGES.get() : 4;
+    }
+
+    public static List<? extends String> cloudWarehouseBlockedDimensions() {
+        return SPEC.isLoaded() ? CLOUD_WAREHOUSE_BLOCKED_DIMENSIONS.get() : List.of();
+    }
+
+    public static void applyToFlags() {
+        if (!SPEC.isLoaded()) return;
+        ServerFeatureFlags.update(
+                ENABLE_PUBLIC_CHAT.get(),
+                ENABLE_CLOUD_WAREHOUSE.get(),
+                CLOUD_WAREHOUSE_PAGES.get(),
+                CLOUD_WAREHOUSE_BLOCKED_DIMENSIONS.get());
+    }
+
+    public static void onLoad(ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() == SPEC) applyToFlags();
+    }
+
+    public static void onReload(ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() == SPEC) applyToFlags();
+    }
+
     public static boolean clientAllowFriendTeleport() { return allowFriendTeleport(); }
     public static boolean clientAllowChatImages() { return allowChatImages(); }
     public static int clientChatImageMaxBytes() { return chatImageMaxBytes(); }

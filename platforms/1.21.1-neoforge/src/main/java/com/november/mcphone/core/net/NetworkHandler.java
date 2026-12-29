@@ -111,6 +111,7 @@ public final class NetworkHandler {
         com.november.mcphone.core.script.net.ScriptNetworking.register(registrar);
         com.november.mcphone.feature.chat.group.net.GroupNetworking.register(registrar);
         com.november.mcphone.feature.chat.profile.net.ProfileNetworking.register(registrar);
+        com.november.mcphone.feature.warehouse.net.WarehouseNetworking.register(registrar);
     }
 
     //  处理函数

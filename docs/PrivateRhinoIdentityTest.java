@@ -15,14 +15,14 @@ public final class PrivateRhinoIdentityTest {
         String expected = System.getProperty("mcphone.privateRhino.sha256");
         String expectedVersion = System.getProperty("mcphone.privateRhino.version");
         if (expected == null) throw new AssertionError("测试必须由平台任务提供已锁定引擎摘要");
-        Path origin = Path.of(Context.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        Path origin = Path.of(Context.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize();
         String actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(origin)));
         if (!expected.equals(actual)) throw new AssertionError("实际引擎来源/摘要不同：" + origin);
         if (expectedVersion == null || !expectedVersion.equals(Context.class.getPackage().getImplementationVersion())) throw new AssertionError("引擎版本错误");
-        if (!ContextFactory.class.getProtectionDomain().getCodeSource().getLocation().equals(origin.toUri().toURL())) throw new AssertionError("引擎核心类型来自不同构件");
+        if (!Path.of(ContextFactory.class.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize().equals(origin)) throw new AssertionError("引擎核心类型来自不同构件");
         try {
             Class<?> external = Class.forName("org.mozilla.javascript.Context", false, Context.class.getClassLoader());
-            if (external.getProtectionDomain().getCodeSource().getLocation().equals(origin.toUri().toURL()))
+            if (Path.of(external.getProtectionDomain().getCodeSource().getLocation().toURI()).toAbsolutePath().normalize().equals(origin))
                 throw new AssertionError("MCPhone 的私有构件含原始 Rhino，外部 mod 自带的引擎则允许共存");
         }
         catch (ClassNotFoundException expectedMissing) { }

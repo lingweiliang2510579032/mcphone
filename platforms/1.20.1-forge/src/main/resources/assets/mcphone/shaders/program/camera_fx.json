@@ -1,0 +1,30 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "one",
+    "dstrgb": "zero"
+  },
+  "vertex": "mcphone:camera_fx",
+  "fragment": "mcphone:camera_fx",
+  "attributes": [ "Position" ],
+  "samplers": [
+    { "name": "DiffuseSampler" }
+  ],
+  "uniforms": [
+    { "name": "ProjMat",     "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "InSize",      "type": "float",     "count": 2,  "values": [ 1.0, 1.0 ] },
+    { "name": "OutSize",     "type": "float",     "count": 2,  "values": [ 1.0, 1.0 ] },
+    { "name": "TimeSec",     "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "NightVision", "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "NvIntensity", "type": "float",     "count": 1,  "values": [ 0.85 ] },
+    { "name": "TintR",       "type": "float",     "count": 1,  "values": [ 1.0 ] },
+    { "name": "TintG",       "type": "float",     "count": 1,  "values": [ 1.0 ] },
+    { "name": "TintB",       "type": "float",     "count": 1,  "values": [ 1.0 ] },
+    { "name": "Scanline",    "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "Vignette",    "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "Grain",       "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "Chromatic",   "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "Monochrome",  "type": "float",     "count": 1,  "values": [ 0.0 ] },
+    { "name": "Letterbox",   "type": "float",     "count": 1,  "values": [ 0.0 ] }
+  ]
+}

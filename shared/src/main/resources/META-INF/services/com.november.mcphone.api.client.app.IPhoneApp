@@ -12,3 +12,6 @@ com.november.mcphone.feature.weather.client.WeatherApp
 com.november.mcphone.feature.reader.client.ReaderApp
 com.november.mcphone.feature.quests.client.QuestsApp
 com.november.mcphone.feature.terminal.client.TerminalApp
+com.november.mcphone.feature.publicchat.client.PublicChatApp
+com.november.mcphone.feature.warehouse.client.CloudWarehouseApp
+com.november.mcphone.feature.recorder.client.CamcorderApp

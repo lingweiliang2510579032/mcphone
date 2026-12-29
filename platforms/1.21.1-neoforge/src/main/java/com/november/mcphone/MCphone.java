@@ -100,6 +100,8 @@ public class MCphone {
         // SERVER 而非 COMMON：必须由服主一份说了算，且 NeoForge 会同步给客户端供界面藏按钮
         modContainer.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
                 com.november.mcphone.core.ServerConfig.SPEC, "mcphone-server.toml");
+        modEventBus.addListener(com.november.mcphone.core.ServerConfig::onLoad);
+        modEventBus.addListener(com.november.mcphone.core.ServerConfig::onReload);
 
         // 「终端」App 接哪几家存储模组，setup 阶段才点数 —— 那时所有模组都构造完了。
         // 为什么不能更早，见 Terminals.onCommonSetup

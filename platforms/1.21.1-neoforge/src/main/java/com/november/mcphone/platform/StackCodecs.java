@@ -1,6 +1,10 @@
 package com.november.mcphone.platform;
 
 import com.mojang.serialization.MapCodec;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -34,5 +38,22 @@ public final class StackCodecs {
     public static MapCodec<ItemStack> optionalStackField(String name) {
         // 1.20.5 起原版自带：空栈也编得出，字段照写
         return ItemStack.OPTIONAL_CODEC.fieldOf(name);
+    }
+
+    public static CompoundTag saveToTag(ItemStack stack, RegistryAccess registries) {
+        if (stack == null || stack.isEmpty()) return new CompoundTag();
+        Tag encoded = ItemStack.OPTIONAL_CODEC.encodeStart(
+                registries.createSerializationContext(NbtOps.INSTANCE), stack)
+                .result()
+                .orElse(null);
+        return encoded instanceof CompoundTag tag ? tag : new CompoundTag();
+    }
+
+    public static ItemStack loadFromTag(CompoundTag tag, RegistryAccess registries) {
+        if (tag == null || tag.isEmpty()) return ItemStack.EMPTY;
+        return ItemStack.OPTIONAL_CODEC.parse(
+                registries.createSerializationContext(NbtOps.INSTANCE), tag)
+                .result()
+                .orElse(ItemStack.EMPTY);
     }
 }

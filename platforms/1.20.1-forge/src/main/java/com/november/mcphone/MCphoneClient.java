@@ -1,9 +1,12 @@
 package com.november.mcphone;
 
 import com.november.mcphone.platform.client.ClientTicks;
+import com.november.mcphone.core.ServerFeatureFlags;
 import com.november.mcphone.core.client.AppHotkeyHandler;
 import com.november.mcphone.core.client.ClientConfig;
 import com.november.mcphone.core.client.MCphoneKeyBindings;
+import com.november.mcphone.core.client.PhoneHandMotion;
+import com.november.mcphone.core.client.PhoneHandPoseHandler;
 import com.november.mcphone.core.client.PhoneHud;
 import com.november.mcphone.core.client.PhoneKeyHandler;
 import com.november.mcphone.core.client.PhoneScreenOnSync;
@@ -14,7 +17,10 @@ import com.november.mcphone.core.client.PhoneSkin;
 import com.november.mcphone.core.menu.ModMenus;
 import com.november.mcphone.core.script.client.tex.AppTextures;
 import com.november.mcphone.feature.camera.client.CameraFlash;
+import com.november.mcphone.feature.camera.client.CameraFxShader;
 import com.november.mcphone.feature.camera.client.CameraHandler;
+import com.november.mcphone.feature.camera.client.QuickPhotoHandler;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectRenderer;
 import com.november.mcphone.feature.chat.client.ChatImageCache;
 import com.november.mcphone.feature.chat.client.ChatImageSender;
 import com.november.mcphone.feature.chat.client.ChatClientEvents;
@@ -26,11 +32,16 @@ import com.november.mcphone.feature.music.client.NetSongPlayback;
 import com.november.mcphone.feature.music.client.MusicController;
 import com.november.mcphone.feature.music.client.playback.LocalPlayback;
 import com.november.mcphone.feature.notes.net.NotesClientCache;
+import com.november.mcphone.feature.publicchat.client.PublicChatHistory;
+import com.november.mcphone.feature.recorder.client.VideoKeyHandler;
+import com.november.mcphone.feature.recorder.client.VideoRecorder;
 import com.november.mcphone.feature.store.net.StoreClientCache;
 import com.november.mcphone.feature.terminal.client.TerminalSlotScreen;
+import com.november.mcphone.feature.warehouse.client.CloudWarehouseScreen;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientChatReceivedEvent;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -105,6 +116,8 @@ public final class MCphoneClient {
         modBus.addListener(PhoneHud::onRegisterOverlays);
 
         ClientTicks.onEndTick(PhoneKeyHandler::tick);
+        ClientTicks.onEndTick(QuickPhotoHandler::tick);
+        ClientTicks.onEndTick(VideoKeyHandler::tick);
 
         // 手机进出副手、Alt 与 G 的按下松开都在这条 tick 里判，见 PhoneHud
         MinecraftForge.EVENT_BUS.addListener(PhoneHud::onClientTick);
@@ -126,11 +139,17 @@ public final class MCphoneClient {
         MinecraftForge.EVENT_BUS.addListener(CameraHandler::onRenderTickStart);
         MinecraftForge.EVENT_BUS.addListener(CameraHandler::onRenderTickEnd);
         MinecraftForge.EVENT_BUS.addListener(CameraHandler::onRenderGuiOverlayPre);
+        MinecraftForge.EVENT_BUS.addListener(CameraHandler::onMouseScroll);
+        MinecraftForge.EVENT_BUS.addListener(CameraHandler::onComputeFov);
+        CameraEffectRenderer.setShaderBackend(new CameraFxShader());
 
         // 每个 App 自己的快捷键。它不是 KeyMapping，只能听按下事件，理由见 AppHotkeys。
         // 鼠标键单独一条：那类事件与键盘的不是同一个类，而且它可以取消
         MinecraftForge.EVENT_BUS.addListener(AppHotkeyHandler::onKeyInput);
         MinecraftForge.EVENT_BUS.addListener(AppHotkeyHandler::onMouseInput);
+        MinecraftForge.EVENT_BUS.addListener(PhoneHandPoseHandler::onRenderHand);
+        MinecraftForge.EVENT_BUS.addListener(
+                (ClientChatReceivedEvent event) -> PublicChatHistory.record(event.getMessage()));
 
         // 每 tick 泵一次音频流；没在放的时候第一行就返回
         ClientTicks.onEndTick(LocalPlayback::tick);
@@ -162,6 +181,10 @@ public final class MCphoneClient {
                     NotesClientCache.clear();
                     StoreClientCache.clear();
                     PhoneScreenRegistry.unloadWorld();
+                    PublicChatHistory.clear();
+                    PhoneHandMotion.reset();
+                    ServerFeatureFlags.resetToDefaults();
+                    VideoRecorder.onWorldLeave();
 
                     PlayTime.onWorldLeave();
 
@@ -213,6 +236,7 @@ public final class MCphoneClient {
             PhoneSkin.clearCache();
             AppTextures.clearCache();
             CameraFlash.dispose();
+            CameraEffectRenderer.disposeShader();
         });
     }
 
@@ -228,6 +252,7 @@ public final class MCphoneClient {
         event.enqueueWork(() -> {
             MenuScreens.register(ModMenus.DISC_BAY.get(), DiscBayScreen::new);
             MenuScreens.register(ModMenus.TERMINAL_SLOT.get(), TerminalSlotScreen::new);
+            MenuScreens.register(ModMenus.CLOUD_WAREHOUSE.get(), CloudWarehouseScreen::new);
         });
 
         // 手机物品的黑屏/白屏切换。enqueueWork 同上：ItemProperties 后面是普通 HashMap，

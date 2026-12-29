@@ -133,7 +133,9 @@ public final class RequestThrottle {
         /** 会话里要图片的像素。拉取类，但一次要好几张，见 RequestChatImagePacket */
         CHAT_IMAGE_DATA,
         /** 发一张图。"做事情"的包，第三个例外，理由见类注释 */
-        CHAT_IMAGE(IMAGE_INTERVAL_MS);
+        CHAT_IMAGE(IMAGE_INTERVAL_MS),
+        /** 云端仓库开窗、翻页或整理 */
+        WAREHOUSE_ACTION(PRESS_INTERVAL_MS);
 
         private final long minIntervalMs;
 

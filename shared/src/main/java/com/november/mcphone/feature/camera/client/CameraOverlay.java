@@ -2,6 +2,8 @@ package com.november.mcphone.feature.camera.client;
 
 import com.november.mcphone.core.client.PhoneKeys;
 import com.november.mcphone.core.client.PhoneTheme;
+import com.november.mcphone.feature.camera.client.fx.CameraEffectRenderer;
+import com.november.mcphone.feature.recorder.client.VideoRecorder;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -42,6 +44,13 @@ public final class CameraOverlay {
     public static void render(GuiGraphics g, Font font, int w, int h, long nowMs, float partialTick) {
         CameraFlash.renderBlur(g, partialTick, nowMs);
         renderViewfinder(g, w, h);
+        CameraEffectRenderer.renderViewfinderTelemetry(
+                g, font, w, h,
+                VideoRecorder.isRecordingOrPaused(),
+                VideoRecorder.state() == VideoRecorder.State.PAUSED,
+                VideoRecorder.elapsedRecordingMs(),
+                VideoRecorder.activeBackendLabel(),
+                CameraMode.isCamcorderMode());
         renderHint(g, font, w, h, nowMs);
         CameraFlash.renderWhite(g, w, h, nowMs);
     }
